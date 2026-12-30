@@ -6,12 +6,13 @@ import type { CitySnapshot } from './snapshot';
  * explain in a friendly way.
  */
 
-export type CityErrorCode = 'invalid_username' | 'not_found' | 'rate_limited' | 'not_configured' | 'upstream';
+/** `rate_limited` is GitHub turning the server away; `too_many_requests` is the server turning one visitor away. */
+export type CityErrorCode = 'invalid_username' | 'not_found' | 'rate_limited' | 'too_many_requests' | 'not_configured' | 'upstream';
 
 export interface CityError {
   code: CityErrorCode;
   message: string;
-  /** When GitHub's rate limit resets, for `rate_limited` (ISO timestamp). */
+  /** When to try again, for `rate_limited` and `too_many_requests` (ISO timestamp). */
   resetAt: string | null;
 }
 
@@ -21,6 +22,7 @@ export const ERROR_STATUS: Readonly<Record<CityErrorCode, number>> = {
   invalid_username: 400,
   not_found: 404,
   rate_limited: 429,
+  too_many_requests: 429,
   not_configured: 503,
   upstream: 502,
 };

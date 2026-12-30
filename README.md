@@ -77,6 +77,7 @@ Open <http://localhost:3000> and enter a username, or go straight to `/city/<use
 - Commit counts come from each default branch's history in the same query.
 - Results are cached with Next.js's `use cache: remote`: an hour for cities, minutes for unknown usernames, seconds for failures. Successful responses also carry `s-maxage=3600` for the CDN.
 - Rate limits are recognised, including the ones GraphQL reports with HTTP 200. They become a friendly "closed for a moment" screen with the reset time.
+- One visitor can look up 20 new cities a minute and 100 an hour, so nobody can use up the server's GitHub allowance alone. Cities already in the cache don't count. Each server instance keeps its own counts, in memory.
 
 **Generation.**
 
@@ -115,6 +116,7 @@ src/
 - seeded generation (same data gives the same city; repo order doesn't matter)
 - stats
 - the GitHub client, against mocked responses: pagination, rate limits, errors
+- the city API and its limit per visitor
 - username handling
 - camera math, hit testing, and mouse, touch and keyboard controls
 - animation timing, and who is out on the street and when

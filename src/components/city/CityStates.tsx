@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { CityError } from '@/lib/api';
+import { formatResetTime } from '@/lib/format';
 import { StatusScreen } from '@/components/ui/StatusScreen';
 import { buttonClass } from '@/components/ui/styles';
 import { ExampleCities } from './ExampleCities';
@@ -42,8 +43,15 @@ export function CityErrorScreen({ error, username, onRetry }: { error: CityError
     case 'rate_limited':
       return (
         <StatusScreen sign="準備中" tone="amber" title="The city office is closed for a moment" actions={<>{retry}{home}</>}>
-          GitHub’s API rate limit was reached{error.resetAt ? `. It resets at ${formatTime(error.resetAt)}` : ''}. Please try
+          GitHub’s API rate limit was reached{error.resetAt ? `. It resets at ${formatResetTime(error.resetAt)}` : ''}. Please try
           again after that.
+        </StatusScreen>
+      );
+    case 'too_many_requests':
+      return (
+        <StatusScreen sign="休憩中" tone="amber" title="Time for a short break" actions={<>{retry}{home}</>}>
+          You’ve opened a lot of new cities in a short time. The next one can go up
+          {error.resetAt ? ` at ${formatResetTime(error.resetAt)}` : ' in a little while'}.
         </StatusScreen>
       );
     case 'not_configured':
@@ -79,8 +87,4 @@ export function EmptyLotNote({ login }: { login: string }) {
       first building.
     </p>
   );
-}
-
-function formatTime(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 }

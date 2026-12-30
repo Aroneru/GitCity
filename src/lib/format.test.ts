@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeBuilding, formatCount, formatDate, kindLabel, storeys } from './format';
+import { describeBuilding, formatCount, formatDate, formatResetTime, kindLabel, storeys } from './format';
 
 describe('describeBuilding', () => {
   it('reads like a short description of the building', () => {
@@ -18,6 +18,14 @@ describe('formatting helpers', () => {
   it('formats dates in UTC and handles missing ones', () => {
     expect(formatDate('2026-10-31T23:30:00Z')).toBe('Oct 31, 2026');
     expect(formatDate(null)).toBe('never');
+  });
+
+  it('rounds a waiting time up to the minute, so nobody comes back too early', () => {
+    const next = formatResetTime('2026-12-31T12:42:00.000Z');
+    expect(formatResetTime('2026-12-31T12:41:00.001Z')).toBe(next);
+    expect(formatResetTime('2026-12-31T12:41:59.000Z')).toBe(next);
+    expect(formatResetTime('2026-12-31T12:41:00.000Z')).not.toBe(next);
+    expect(next).toMatch(/42/);
   });
 
   it('labels kinds and floors', () => {

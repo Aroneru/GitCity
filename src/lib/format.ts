@@ -27,6 +27,12 @@ export function formatDate(iso: string | null): string {
   return new Intl.DateTimeFormat('en', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
 }
 
+/** When to come back, in the visitor's own time zone. Rounded up to the minute, so it is never too early. */
+export function formatResetTime(iso: string): string {
+  const minute = 60_000;
+  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(Math.ceil(Date.parse(iso) / minute) * minute);
+}
+
 export function kindLabel(kind: PlacedBuilding['kind']): string {
   return KIND_LABEL[kind];
 }
