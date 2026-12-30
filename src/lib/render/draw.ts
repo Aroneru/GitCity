@@ -21,6 +21,15 @@ export function vline(ctx: Ctx, x: number, y: number, h: number, color: string):
   rect(ctx, x, y, 1, h, color);
 }
 
+/** Draw a small picture written as text: each character is one pixel, and those without a color are see-through. */
+export function stamp(ctx: Ctx, x: number, y: number, rows: readonly string[], colors: Readonly<Record<string, string>>): void {
+  rows.forEach((row, j) => {
+    [...row].forEach((key, i) => {
+      if (colors[key]) px(ctx, x + i, y + j, colors[key]);
+    });
+  });
+}
+
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 /** Ordered-dither threshold for a pixel, in [0, 1). */

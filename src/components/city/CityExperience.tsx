@@ -136,34 +136,36 @@ export function CityExperience({ snapshot, name, notice }: CityExperienceProps) 
 
   return (
     <>
-      <div ref={stageRef} className="relative h-[max(420px,calc(100dvh-7rem))] overflow-hidden border-y-2 border-night-700 bg-night-950">
+      <div className="relative flex h-[max(420px,calc(100dvh-7rem))] flex-col overflow-hidden border-y-2 border-night-700 bg-night-950">
         {scene ? (
           <>
-            <CityCanvas
-              ref={canvasRef}
-              scene={scene}
-              label={`A pixel-art street at night with ${buildings.length} buildings, one for each of ${snapshot.owner.login}'s repositories. The building directory below lists them all.`}
-              hovered={hovered?.index ?? null}
-              selected={selected}
-              initialFocus={selected}
-              animate={!reducedMotion}
-              rain={rain}
-              onHover={onHover}
-              onSelect={select}
-            />
-            <StatsCard stats={stats} onFocus={focusByName} />
-            {selected !== null && repos.get(buildings[selected].id) && (
-              <RepoPanel building={buildings[selected]} repo={repos.get(buildings[selected].id)!} onClose={() => select(null)} />
-            )}
-            {hovered && hovered.index !== selected && repos.get(buildings[hovered.index].id) && (
-              <HoverTooltip
-                building={buildings[hovered.index]}
-                repo={repos.get(buildings[hovered.index].id)!}
-                x={hovered.x}
-                y={hovered.y}
-                stage={hovered.stage}
+            <div ref={stageRef} className="relative min-h-0 flex-1">
+              <CityCanvas
+                ref={canvasRef}
+                scene={scene}
+                label={`A pixel-art street at night with ${buildings.length} buildings, one for each of ${snapshot.owner.login}'s repositories. The building directory below lists them all.`}
+                hovered={hovered?.index ?? null}
+                selected={selected}
+                initialFocus={selected}
+                animate={!reducedMotion}
+                rain={rain}
+                onHover={onHover}
+                onSelect={select}
               />
-            )}
+              <StatsCard stats={stats} onFocus={focusByName} />
+              {selected !== null && repos.get(buildings[selected].id) && (
+                <RepoPanel building={buildings[selected]} repo={repos.get(buildings[selected].id)!} onClose={() => select(null)} />
+              )}
+              {hovered && hovered.index !== selected && repos.get(buildings[hovered.index].id) && (
+                <HoverTooltip
+                  building={buildings[hovered.index]}
+                  repo={repos.get(buildings[hovered.index].id)!}
+                  x={hovered.x}
+                  y={hovered.y}
+                  stage={hovered.stage}
+                />
+              )}
+            </div>
             <CityToolbar
               onZoomIn={() => canvasRef.current?.zoom(1)}
               onZoomOut={() => canvasRef.current?.zoom(-1)}

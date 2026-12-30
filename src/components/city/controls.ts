@@ -47,33 +47,38 @@ export function attachControls(
     return { distance: Math.hypot(a.x - b.x, a.y - b.y), center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
   };
 
+  /** Fingers came or went: carry on from where the ones on screen are now. */
+  function regrip(moved: boolean, t: number) {
+    pinch = pointers.size >= 2 ? { distance: pinchGeometry().distance, scale: renderer.scale } : null;
+    const [only] = pointers;
+    drag = pointers.size === 1 ? { id: only[0], start: only[1], last: only[1], moved, samples: [{ t, ...only[1] }] } : null;
+  }
+
+  function hoverAt(point: { x: number; y: number }) {
+    if (pointers.size > 0) return;
+    const index = pick(point);
+    canvas.style.cursor = index === null ? 'grab' : 'pointer';
+    handlers.current.onHover(index, index === null ? null : point);
+  }
+
   function onPointerDown(event: PointerEvent) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
-    const point = local(event);
-    pointers.set(event.pointerId, point);
+    pointers.set(event.pointerId, local(event));
     renderer.stopMotion();
-    if (pointers.size === 1) {
-      drag = { id: event.pointerId, start: point, last: point, moved: false, samples: [{ t: event.timeStamp, ...point }] };
-    } else if (pointers.size === 2) {
-      drag = null;
-      pinch = { distance: pinchGeometry().distance, scale: renderer.scale };
-    }
+    regrip(false, event.timeStamp);
   }
 
   function onPointerMove(event: PointerEvent) {
     const point = local(event);
     if (!pointers.has(event.pointerId)) {
       // A mouse or pen moving without a press: hover.
-      if (event.pointerType === 'touch') return;
-      const index = pick(point);
-      canvas.style.cursor = index === null ? 'grab' : 'pointer';
-      handlers.current.onHover(index, index === null ? null : point);
+      if (event.pointerType !== 'touch') hoverAt(point);
       return;
     }
     pointers.set(event.pointerId, point);
 
-    if (pinch && pointers.size >= 2) {
+    if (pinch) {
       const { distance, center } = pinchGeometry();
       if (pinch.distance > 0) renderer.zoomTo(pinch.scale * (distance / pinch.distance), center.x * dpr(), center.y * dpr());
       return;
@@ -101,17 +106,12 @@ export function attachControls(
       }
       canvas.style.cursor = 'grab';
     }
-    release(event.pointerId);
+    release(event);
   }
 
-  function release(id: number) {
-    pointers.delete(id);
-    if (pointers.size < 2) pinch = null;
-    if (pointers.size === 0) drag = null;
-  }
-
-  function onPointerCancel(event: PointerEvent) {
-    release(event.pointerId);
+  function release(event: PointerEvent) {
+    // A finger left over from a pinch goes on dragging; lifting it isn't a tap.
+    if (pointers.delete(event.pointerId)) regrip(true, event.timeStamp);
   }
 
   function onPointerLeave() {
@@ -124,6 +124,7 @@ export function attachControls(
     // Sideways trackpad swipes and shift+wheel pan; everything else zooms.
     if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
       renderer.panBy(-(event.deltaX || event.deltaY) * dpr(), 0);
+      hoverAt(point);
       return;
     }
     const step = event.ctrlKey ? PINCH_WHEEL_STEP : WHEEL_STEP;
@@ -133,9 +134,12 @@ export function attachControls(
       renderer.zoom(direction, point.x * dpr(), point.y * dpr());
       wheel += direction * step;
     }
+    hoverAt(point);
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    // Shortcuts belong to the browser: zooming the page, going back.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const pan = KEY_PAN * renderer.scale;
     switch (event.key) {
       case 'ArrowLeft':
@@ -174,12 +178,14 @@ export function attachControls(
         return;
     }
     event.preventDefault();
+    // The city moved under the mouse; the tooltip comes back when the mouse moves.
+    handlers.current.onHover(null, null);
   }
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', onPointerCancel);
+  canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('keydown', onKeyDown);
@@ -187,7 +193,7 @@ export function attachControls(
     canvas.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('pointermove', onPointerMove);
     canvas.removeEventListener('pointerup', onPointerUp);
-    canvas.removeEventListener('pointercancel', onPointerCancel);
+    canvas.removeEventListener('pointercancel', release);
     canvas.removeEventListener('pointerleave', onPointerLeave);
     canvas.removeEventListener('wheel', onWheel);
     canvas.removeEventListener('keydown', onKeyDown);

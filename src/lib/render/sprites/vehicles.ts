@@ -1,12 +1,12 @@
 import type { Rng } from '../../city/seed';
-import { createSurface, type CanvasFactory } from '../canvas';
-import { hline, line, px, rect, vline } from '../draw';
+import { createSurface, mirrored, type CanvasFactory } from '../canvas';
+import { hline, px, rect } from '../draw';
 import { glowOffset, makeGlow } from '../glow';
 
 /**
- * Things that move: a commuter train for the elevated railway, and the
- * cars, taxi, kei car and cyclist that pass along the street. Each is
- * drawn facing right, then mirrored, and comes with a glow for its lights.
+ * Things that move: a commuter train for the elevated railway, and the car,
+ * taxi and kei car that pass along the street. Each is drawn facing right,
+ * then mirrored, and comes with a glow for its lights.
  */
 
 export interface MovingSprite {
@@ -21,16 +21,8 @@ export interface MovingSprite {
   h: number;
 }
 
-export type VehicleKind = 'sedan' | 'taxi' | 'kei' | 'cyclist';
-
-export interface VehicleArt {
-  sedan: MovingSprite;
-  taxi: MovingSprite;
-  kei: MovingSprite;
-  cyclist: MovingSprite;
-  /** The rainy-night cyclist, holding an umbrella. */
-  cyclistUmbrella: MovingSprite;
-}
+export type VehicleKind = 'sedan' | 'taxi' | 'kei';
+export type VehicleArt = Record<VehicleKind, MovingSprite>;
 
 const TRAIN = { cars: 5, car: 46, gap: 2, height: 15 } as const;
 export const TRAIN_LENGTH = TRAIN.cars * TRAIN.car + (TRAIN.cars - 1) * TRAIN.gap;
@@ -121,8 +113,6 @@ export function buildVehicles(createCanvas: CanvasFactory): VehicleArt {
     sedan: buildCar(SEDAN, CAR_COLORS.sedan, false, createCanvas),
     taxi: buildCar(SEDAN, CAR_COLORS.taxi, true, createCanvas),
     kei: buildCar(KEI, CAR_COLORS.kei, false, createCanvas),
-    cyclist: buildCyclist(false, createCanvas),
-    cyclistUmbrella: buildCyclist(true, createCanvas),
   };
 }
 
@@ -156,50 +146,6 @@ function buildCar(pattern: readonly string[], colors: Record<string, string>, ro
   return finish(canvas, lights.canvas, '#ffe7b0', createCanvas);
 }
 
-function buildCyclist(umbrella: boolean, createCanvas: CanvasFactory): MovingSprite {
-  const top = umbrella ? 4 : 0;
-  const w = 14;
-  const h = 15 + top;
-  const { canvas, ctx } = createSurface(createCanvas, w, h);
-  const lights = createSurface(createCanvas, w + 14, h);
-  const y = top;
-  // Wheels, frame, saddle and handlebar.
-  for (const cx of [3, 10]) ring(ctx, cx, y + 12);
-  line(ctx, 3, y + 12, 6, y + 9, '#c0c4d8');
-  line(ctx, 6, y + 9, 9, y + 9, '#c0c4d8');
-  line(ctx, 9, y + 9, 10, y + 12, '#c0c4d8');
-  hline(ctx, 5, y + 8, 2, '#2a2d44');
-  vline(ctx, 9, y + 7, 2, '#8a8fb0');
-  px(ctx, 11, y + 8, '#fff1c8');
-  for (let d = 1; d <= 12; d++) {
-    lights.ctx.globalAlpha = 1 - d / 13;
-    px(lights.ctx, 11 + d, y + 8 + Math.floor(d / 5), '#ffffff');
-  }
-  lights.ctx.globalAlpha = 1;
-  px(lights.ctx, 11, y + 8, '#ffffff');
-  // Rider: legs on the pedals, coat, an arm on the bar, head.
-  line(ctx, 6, y + 8, 7, y + 11, '#2a2d44');
-  rect(ctx, 5, y + 3, 3, 5, '#3a4a7a');
-  line(ctx, 7, y + 5, 9, y + 7, '#3a4a7a');
-  rect(ctx, 5, y + 1, 2, 2, '#e2c4a6');
-  hline(ctx, 5, y, 2, '#1a1a22');
-  if (umbrella) {
-    vline(ctx, 7, 2, y + 2, '#2a2d44');
-    hline(ctx, 3, 0, 9, '#c23b3b');
-    hline(ctx, 2, 1, 11, '#c23b3b');
-    hline(ctx, 2, 2, 11, '#9e2a2a');
-    px(ctx, 4, 1, '#e86a5a');
-  }
-  return finish(canvas, lights.canvas, '#ffe7b0', createCanvas);
-}
-
-function ring(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
-  for (const [dx, dy] of [[-1, -2], [0, -2], [1, -2], [2, -1], [2, 0], [2, 1], [1, 2], [0, 2], [-1, 2], [-2, 1], [-2, 0], [-2, -1]]) {
-    px(ctx, cx + dx, cy + dy, '#7c809c');
-  }
-  px(ctx, cx, cy, '#2a2d44');
-}
-
 /**
  * Blur the lights and mirror everything for left-facing travel. The lights
  * canvas can be wider than the sprite (a beam reaching ahead), so the
@@ -212,19 +158,11 @@ function finish(sprite: HTMLCanvasElement, lights: HTMLCanvasElement, color: str
   const glowRight = makeGlow(lights, color, radius, createCanvas);
   return {
     right: sprite,
-    left: flip(sprite, createCanvas),
+    left: mirrored(sprite, createCanvas),
     glowRight,
-    glowLeft: flip(glowRight, createCanvas),
+    glowLeft: mirrored(glowRight, createCanvas),
     glowAt: { right: { x: -pad, y: -pad }, left: { x: -pad - extra, y: -pad } },
     w: sprite.width,
     h: sprite.height,
   };
-}
-
-function flip(source: HTMLCanvasElement, createCanvas: CanvasFactory): HTMLCanvasElement {
-  const { canvas, ctx } = createSurface(createCanvas, source.width, source.height);
-  ctx.translate(source.width, 0);
-  ctx.scale(-1, 1);
-  ctx.drawImage(source, 0, 0);
-  return canvas;
 }

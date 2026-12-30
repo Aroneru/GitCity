@@ -5,6 +5,7 @@ import { createDomCanvas } from '@/lib/render/canvas';
 import { CityRenderer } from '@/lib/render/renderer';
 import type { Scene } from '@/lib/render/scene';
 import { attachControls, type ControlHandlers } from './controls';
+import { trackCanvas } from './track-canvas';
 
 export interface CityCanvasHandle {
   zoom: (steps: number) => void;
@@ -42,18 +43,11 @@ export function CityCanvas({ scene, label, hovered, selected, initialFocus, anim
     if (!canvas) return;
     const renderer = new CityRenderer(canvas, scene, createDomCanvas);
     rendererRef.current = renderer;
-    const fit = () => renderer.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1, openingFocus.current);
-    fit();
-    const resizes = new ResizeObserver(fit);
-    resizes.observe(canvas);
-    // Stop animating while the city is scrolled out of view.
-    const visibility = new IntersectionObserver(([entry]) => renderer.setVisible(entry.isIntersecting));
-    visibility.observe(canvas);
+    const untrack = trackCanvas(canvas, renderer, openingFocus.current);
     const detach = attachControls(canvas, renderer, handlers);
     return () => {
       detach();
-      resizes.disconnect();
-      visibility.disconnect();
+      untrack();
       renderer.destroy();
       rendererRef.current = null;
     };

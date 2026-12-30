@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { trackCanvas } from '@/components/city/track-canvas';
 import { useCityScene } from '@/hooks/useCityScene';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { createDomCanvas } from '@/lib/render/canvas';
@@ -25,19 +26,13 @@ export function HeroStreet() {
     if (state.status !== 'ready' || !canvas) return;
     const renderer = new CityRenderer(canvas, state.scene, createDomCanvas);
     rendererRef.current = renderer;
-    const fit = () => renderer.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1);
-    fit();
+    const untrack = trackCanvas(canvas, renderer);
     // Closer than the usual fit-to-height shot on wide screens, keeping the street on the bottom edge.
     const zoom = Math.max(1, Math.min(2, Math.floor(canvas.clientWidth / MIN_ART_WIDTH)));
     renderer.zoomTo(Math.round(zoom * (window.devicePixelRatio || 1)), canvas.width / 2, canvas.height);
     renderer.setDrift(DRIFT);
-    const resizes = new ResizeObserver(fit);
-    resizes.observe(canvas);
-    const visibility = new IntersectionObserver(([entry]) => renderer.setVisible(entry.isIntersecting));
-    visibility.observe(canvas);
     return () => {
-      resizes.disconnect();
-      visibility.disconnect();
+      untrack();
       renderer.destroy();
       rendererRef.current = null;
     };

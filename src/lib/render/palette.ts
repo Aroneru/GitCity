@@ -210,6 +210,44 @@ export const PROPS = {
   signalStop: '#ff4a3a',
 } as const;
 
+/**
+ * People out at night. Clothes are mid-tones or lighter: anything darker
+ * disappears against the road.
+ */
+export const PEOPLE = {
+  outfits: {
+    office: { hair: '#4d3f4c', skin: '#e9c4a2', top: '#6b78a8', shade: '#515c88', legs: '#525c86', legsShade: '#3f4769', shoes: '#33364f', accent: '#eef1f8', bag: '#9a6642' },
+    coat: { hair: '#6a4338', skin: '#f2d0b0', top: '#d0a06c', shade: '#a87b4e', legs: '#75607a', legsShade: '#594861', shoes: '#4a3340', accent: '#c2474c', bag: '#8c3f4a' },
+    hoodie: { hair: '#453a46', skin: '#dcb18c', top: '#dba53f', shade: '#b07f2c', legs: '#5569a0', legsShade: '#41517d', shoes: '#d5d9e6', accent: '#eef1f8', bag: '#4f927e' },
+    parka: { hair: '#4a3a3c', skin: '#e9c4a2', top: '#c65049', shade: '#9b3833', legs: '#70769a', legsShade: '#555a78', shoes: '#c9cddb', accent: '#4a5690', bag: '#f2f5fb' },
+    cardigan: { hair: '#3f3444', skin: '#f2d0b0', top: '#a587cc', shade: '#8067a6', legs: '#6e6788', legsShade: '#544e6b', shoes: '#54415c', accent: '#e6ddf2', bag: '#d9b45c' },
+    elder: { hair: '#c9ccd8', skin: '#dcb18c', top: '#5f9c80', shade: '#477a63', legs: '#8a8071', legsShade: '#6b6357', shoes: '#4d443e', accent: '#d8ceb4', bag: '#d8ceb4' },
+  },
+  riders: {
+    red: { hair: '#4d3f4c', skin: '#e9c4a2', top: '#d2574c', shade: '#a33e37', legs: '#6b78a8', legsShade: '#515c88', shoes: '#d5d9e6', frame: '#c0c4d8' },
+    mustard: { hair: '#6a4338', skin: '#f2d0b0', top: '#dba53f', shade: '#b07f2c', legs: '#75607a', legsShade: '#594861', shoes: '#4a3340', frame: '#7fb8a4' },
+    mint: { hair: '#453a46', skin: '#dcb18c', top: '#6fb89a', shade: '#528e76', legs: '#70769a', legsShade: '#555a78', shoes: '#c9cddb', frame: '#d98a7f' },
+  },
+  /** `body` is what shows between the rim and the ribs; the clear vinyl kind has none. */
+  umbrellas: {
+    clear: { rim: '#dbe7f7', body: null, hi: '#a9bbd8' },
+    red: { rim: '#8f3030', body: '#c8453e', hi: '#ea7a68' },
+    navy: { rim: '#3a4780', body: '#5566aa', hi: '#7f90d0' },
+    yellow: { rim: '#a87c26', body: '#e2b04a', hi: '#f6d384' },
+    grey: { rim: '#4c5170', body: '#737998', hi: '#9aa0bd' },
+  },
+  dog: { o: '#d98f4e', w: '#f6e7cf', e: '#2b2530', leash: '#c2474c' },
+  handle: '#8a8fb0',
+  phone: '#e4f3ff',
+  phoneGlow: '#a8d4ff',
+  tyre: '#8d92b0',
+  hub: '#3a3e5a',
+  saddle: '#3a3344',
+  basket: '#a9aec6',
+  headlight: '#fff1c8',
+  tailLight: '#ff4a3a',
+} as const;
+
 export const KONBINI = {
   wall: '#d9dde8',
   wallShade: '#b3b8cc',

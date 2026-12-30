@@ -21,4 +21,11 @@ describe('cleanUsername', () => {
     expect(cleanUsername('https://github.com/torvalds')).toBe('torvalds');
     expect(cleanUsername('https://www.github.com/torvalds/linux')).toBe('torvalds');
   });
+
+  it.each(['https://github.com/torvalds?tab=repositories', 'https://github.com/torvalds#readme', 'github.com/torvalds', 'www.github.com/torvalds/'])(
+    'finds the username in %s',
+    (link) => {
+      expect(cleanUsername(link)).toBe('torvalds');
+    },
+  );
 });

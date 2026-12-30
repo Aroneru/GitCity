@@ -11,9 +11,11 @@ import { buildStreet, type LightPool, type StreetArt } from './layers/street';
 import { drawBuilding, type WindowCell } from './sprites/building';
 import { drawFixture } from './sprites/fixtures';
 import { drawIzakaya } from './sprites/izakaya';
+import { buildPeople, type PeopleArt } from './sprites/people';
 import { drawProp, drawWires } from './sprites/props';
 import { drawSign } from './sprites/sign';
 import { buildTrain, buildVehicles, type MovingSprite, type VehicleArt } from './sprites/vehicles';
+import { populateStreet, type StreetLife } from './street-life';
 
 /**
  * A city ready to draw: every static piece is baked once into cached
@@ -40,6 +42,9 @@ export interface Scene {
   steam: Array<{ x: number; y: number }>;
   train: MovingSprite;
   vehicles: VehicleArt;
+  people: PeopleArt;
+  /** Who is out on the street, and where they are headed. */
+  life: StreetLife;
 }
 
 export interface SceneDeps {
@@ -115,6 +120,8 @@ export function buildScene(layout: CityLayout, { atlas, createCanvas }: SceneDep
     steam,
     train: buildTrain(rng.fork('train'), createCanvas),
     vehicles: buildVehicles(createCanvas),
+    people: buildPeople(createCanvas),
+    life: populateStreet(layout),
   };
 }
 

@@ -108,11 +108,11 @@ function drawBicycles(ctx: Ctx, rng: Rng): void {
   }
 }
 
-function wheel(ctx: Ctx, cx: number, cy: number): void {
+export function wheel(ctx: Ctx, cx: number, cy: number, tyre: string = PROPS.bikeWheel, hub: string = PROPS.bikeDark): void {
   for (const [dx, dy] of [[-1, -2], [0, -2], [1, -2], [2, -1], [2, 0], [2, 1], [1, 2], [0, 2], [-1, 2], [-2, 1], [-2, 0], [-2, -1]]) {
-    px(ctx, cx + dx, cy + dy, PROPS.bikeWheel);
+    px(ctx, cx + dx, cy + dy, tyre);
   }
-  px(ctx, cx, cy, PROPS.bikeDark);
+  px(ctx, cx, cy, hub);
 }
 
 function drawPlant(ctx: Ctx): void {

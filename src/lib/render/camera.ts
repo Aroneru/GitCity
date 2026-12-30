@@ -1,5 +1,5 @@
 import { GEOMETRY, STREET_DEPTH } from '../city/geometry';
-import type { CityLayout } from '../city/types';
+import type { CityLayout, PlacedBuilding } from '../city/types';
 
 /**
  * Camera math for the live view, all pure. The camera stores the world
@@ -32,6 +32,8 @@ export const HEADROOM = 64;
 /** How far the camera may wander past either end of the street. */
 const PAN_SLACK = 48;
 const ZOOM_FACTOR = 1.25;
+/** The opening shot shows art pixels at least this many CSS pixels wide. */
+const OPENING_MIN_ZOOM = 1.5;
 
 export function worldBounds(layout: CityLayout): WorldBounds {
   return { left: 0, right: layout.width, top: -(layout.skylineHeight + HEADROOM), bottom: STREET_DEPTH };
@@ -42,10 +44,15 @@ export function zoomLimits(dpr: number): { min: number; max: number } {
   return { min: Math.max(1, Math.floor(dpr)), max: Math.max(2, Math.round(8 * dpr)) };
 }
 
-/** The largest scale at which the whole street, sky to curb, fits the viewport height. */
+/**
+ * The largest scale at which the whole street, sky to curb, fits the
+ * viewport height. On short screens it is better to lose some sky than to
+ * open with pixels too small to make out.
+ */
 export function fitScale(viewport: Viewport, bounds: WorldBounds): number {
   const { min, max } = zoomLimits(viewport.dpr);
-  return clamp(Math.floor(viewport.height / (bounds.bottom - bounds.top)), min, max);
+  const whole = Math.floor(viewport.height / (bounds.bottom - bounds.top));
+  return clamp(Math.max(whole, Math.ceil(OPENING_MIN_ZOOM * viewport.dpr)), min, max);
 }
 
 /** The world size the viewport covers at a scale. */
@@ -99,6 +106,19 @@ export function screenToWorld(camera: Camera, deviceX: number, deviceY: number):
 /** Center the view horizontally on a world x. */
 export function centerOn(camera: Camera, viewport: Viewport, worldX: number): Camera {
   return { ...camera, x: worldX - viewSize(viewport, camera.scale).w / 2 };
+}
+
+/** Bring a building into view: centered, and up or down only as far as it takes. */
+export function frameBuilding(
+  camera: Camera,
+  viewport: Viewport,
+  bounds: WorldBounds,
+  building: Pick<PlacedBuilding, 'x' | 'width' | 'height' | 'rooftop'>,
+): Camera {
+  const centered = centerOn(camera, viewport, building.x + building.width / 2);
+  const streetLevel = bounds.bottom - viewSize(viewport, camera.scale).h;
+  const rooftop = -(building.height + GEOMETRY.rooftopExtra[building.rooftop]);
+  return clampCamera({ ...centered, y: clamp(camera.y, Math.min(rooftop, streetLevel), streetLevel) }, viewport, bounds);
 }
 
 /** The x the opening shot centers on: the tallest building, or the middle of the street. */

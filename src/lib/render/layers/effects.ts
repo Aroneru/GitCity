@@ -1,6 +1,7 @@
 import { beaconOn, neonLevel, noise, windowFlipped } from '../animation';
 import { spriteVisible, type View } from '../canvas';
 import { hline, px, rect } from '../draw';
+import { addLight } from '../glow';
 import { WINDOW } from '../palette';
 import type { Scene } from '../scene';
 import { BEACON, type WindowCell } from '../sprites/building';
@@ -26,9 +27,9 @@ export interface TrainActor {
   dir: 1 | -1;
 }
 
-export type Lane = 'edge' | 'far' | 'near';
+export type Lane = 'far' | 'near';
 
-/** A car or cyclist on the street; `x` is its left edge in world space. */
+/** A car on the street; `x` is its left edge in world space. */
 export interface VehicleActor {
   kind: VehicleKind;
   x: number;
@@ -39,9 +40,9 @@ export interface VehicleActor {
 /**
  * Where each lane's wheels touch the road (world y). Japan drives on the
  * left, so seen from this sidewalk the far lane heads right and the near
- * lane heads left; cyclists keep to the far edge.
+ * lane heads left.
  */
-export const LANE_BASE: Readonly<Record<Lane, number>> = { edge: 13, far: 24, near: 37 };
+const LANE_BASE: Readonly<Record<Lane, number>> = { far: 24, near: 37 };
 
 /** Each sign lit or dark for this instant. */
 export function drawSigns(ctx: CanvasRenderingContext2D, scene: Scene, view: View, clock: Clock): void {
@@ -106,25 +107,21 @@ export function drawSteam(ctx: CanvasRenderingContext2D, sources: ReadonlyArray<
   ctx.globalAlpha = 1;
 }
 
-export function trainScreenX(train: TrainActor, view: View): number {
-  return Math.round(train.x - Math.round(view.x * MIDGROUND_PARALLAX));
-}
-
-/** The train rides on the viaduct deck, in the midground's parallax. */
+/** The train rides on the viaduct deck, in the midground's parallax, its windows lighting up the track. */
 export function drawTrain(ctx: CanvasRenderingContext2D, art: MovingSprite, train: TrainActor, view: View): void {
-  ctx.drawImage(train.dir === 1 ? art.right : art.left, trainScreenX(train, view), Math.round(RAIL_DECK_Y - art.h - view.y));
+  const x = Math.round(train.x - Math.round(view.x * MIDGROUND_PARALLAX));
+  const y = Math.round(RAIL_DECK_Y - art.h - view.y);
+  const [picture, glow, at] = train.dir === 1 ? [art.right, art.glowRight, art.glowAt.right] : [art.left, art.glowLeft, art.glowAt.left];
+  ctx.drawImage(picture, x, y);
+  addLight(ctx, glow, x + at.x, y + at.y, 0.6);
 }
 
-export function vehicleSprite(art: VehicleArt, kind: VehicleKind, rain: boolean): MovingSprite {
-  return kind === 'cyclist' && rain ? art.cyclistUmbrella : art[kind];
-}
-
-/** Traffic, back lanes first so nearer vehicles pass in front. */
-export function drawVehicles(ctx: CanvasRenderingContext2D, art: VehicleArt, vehicles: readonly VehicleActor[], view: View, rain: boolean): void {
-  for (const lane of ['edge', 'far', 'near'] as const) {
+/** Traffic, back lane first so nearer cars pass in front. */
+export function drawVehicles(ctx: CanvasRenderingContext2D, art: VehicleArt, vehicles: readonly VehicleActor[], view: View): void {
+  for (const lane of ['far', 'near'] as const) {
     for (const vehicle of vehicles) {
       if (vehicle.lane !== lane) continue;
-      const sprite = vehicleSprite(art, vehicle.kind, rain);
+      const sprite = art[vehicle.kind];
       ctx.drawImage(
         vehicle.dir === 1 ? sprite.right : sprite.left,
         Math.round(vehicle.x - view.x),
@@ -134,26 +131,12 @@ export function drawVehicles(ctx: CanvasRenderingContext2D, art: VehicleArt, veh
   }
 }
 
-/** Light from the train's windows and the traffic's headlights, after the upscale. */
-export function drawActorGlows(
-  ctx: CanvasRenderingContext2D,
-  scene: Scene,
-  actors: { train: TrainActor | null; vehicles: readonly VehicleActor[] },
-  view: View,
-  scale: number,
-  rain: boolean,
-): void {
-  const glowAt = (sprite: MovingSprite, dir: 1 | -1, x: number, y: number, alpha: number) => {
-    const glow = dir === 1 ? sprite.glowRight : sprite.glowLeft;
-    const at = dir === 1 ? sprite.glowAt.right : sprite.glowAt.left;
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(glow, (x + at.x) * scale, (y + at.y) * scale, glow.width * scale, glow.height * scale);
-  };
-  if (actors.train) {
-    glowAt(scene.train, actors.train.dir, trainScreenX(actors.train, view), Math.round(RAIL_DECK_Y - scene.train.h - view.y), 0.6);
-  }
-  for (const vehicle of actors.vehicles) {
-    const sprite = vehicleSprite(scene.vehicles, vehicle.kind, rain);
-    glowAt(sprite, vehicle.dir, Math.round(vehicle.x - view.x), Math.round(LANE_BASE[vehicle.lane] - sprite.h - view.y), 0.75);
+/** The traffic's lamps and headlight beams. */
+export function drawVehicleGlows(ctx: CanvasRenderingContext2D, art: VehicleArt, vehicles: readonly VehicleActor[], view: View): void {
+  ctx.globalAlpha = 0.75;
+  for (const vehicle of vehicles) {
+    const sprite = art[vehicle.kind];
+    const [glow, at] = vehicle.dir === 1 ? [sprite.glowRight, sprite.glowAt.right] : [sprite.glowLeft, sprite.glowAt.left];
+    ctx.drawImage(glow, Math.round(vehicle.x - view.x) + at.x, Math.round(LANE_BASE[vehicle.lane] - sprite.h - view.y) + at.y);
   }
 }

@@ -13,7 +13,7 @@ export function isValidUsername(value: string): boolean {
 export function cleanUsername(input: string): string {
   return input
     .trim()
-    .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+    .replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '')
     .replace(/^@/, '')
-    .replace(/\/.*$/, '');
+    .replace(/[/?#].*$/, '');
 }

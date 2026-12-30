@@ -38,6 +38,19 @@ export function glowOffset(radius: number): number {
   return radius * 3;
 }
 
+/**
+ * Add a glow to the pixel layers drawn so far. Lights in the background go
+ * here rather than on top of the finished frame, so that whatever stands in
+ * front of them still covers them.
+ */
+export function addLight(ctx: CanvasRenderingContext2D, glow: HTMLCanvasElement, x: number, y: number, alpha: number): void {
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(glow, x, y);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 /** A glow from any lit shape whose top-left sits at `at` in world space. */
 export function shapeGlow(
   at: { x: number; y: number },

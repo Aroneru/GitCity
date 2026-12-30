@@ -13,13 +13,21 @@ interface CityToolbarProps {
   message: string | null;
 }
 
+/** The city's controls: over a corner of the street on wide screens, in a bar of their own below it on phones. */
 export function CityToolbar({ onZoomIn, onZoomOut, onReset, onShare, onExport, onToggleRain, rain, exporting, message }: CityToolbarProps) {
   return (
-    <div className="absolute bottom-3 right-3 flex flex-col items-end gap-2">
-      <p role="status" className={message ? 'border-2 border-night-600 bg-night-900/95 px-3 py-2 font-dot text-sm text-paper' : 'sr-only'}>
+    <div className="relative sm:absolute sm:bottom-3 sm:right-3">
+      <p
+        role="status"
+        className={message ? 'absolute bottom-full right-3 z-30 mb-2 w-max max-w-[calc(100vw-1.5rem)] border-2 border-night-600 bg-night-900/95 px-3 py-2 font-dot text-sm text-paper sm:right-0' : 'sr-only'}
+      >
         {message}
       </p>
-      <div role="toolbar" aria-label="City controls" className="flex gap-1 border-2 border-night-600 bg-night-900/90 p-1">
+      <div
+        role="toolbar"
+        aria-label="City controls"
+        className="flex justify-center gap-1 border-t-2 border-night-600 bg-night-900/90 p-1 sm:border-2"
+      >
         <ToolButton icon="plus" label="Zoom in (+)" onClick={onZoomIn} />
         <ToolButton icon="minus" label="Zoom out (−)" onClick={onZoomOut} />
         <ToolButton icon="fit" label="Reset the view (0)" onClick={onReset} />

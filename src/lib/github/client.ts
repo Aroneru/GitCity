@@ -85,13 +85,22 @@ async function requestPage(
     return { ok: false, retryable: true, result: cityError('upstream', 'GitHub did not respond in time.') };
   }
   const body = (await response.json().catch(() => null)) as RawCityResponse | null;
-  return classifyResponse(response.status, response.headers, body, now());
+  const page = classifyResponse(response.status, response.headers, body, now());
+  if (!page.ok && !page.result.ok && page.result.error.code !== 'not_found') {
+    // GitHub's own words can be about the server's token, so they go to the log rather than to visitors.
+    console.error(`GitHub API error (${response.status}): ${errorText(body)}`);
+  }
+  return page;
+}
+
+function errorText(body: RawCityResponse | null): string {
+  return [body?.message, ...(body?.errors ?? []).map((e) => e.message)].filter(Boolean).join(' ');
 }
 
 /** Map one GraphQL response onto a page of data or a typed error. */
 export function classifyResponse(status: number, headers: Headers, body: RawCityResponse | null, now: Date): Page {
   const errors = body?.errors ?? [];
-  const message = [body?.message, ...errors.map((e) => e.message)].filter(Boolean).join(' ');
+  const message = errorText(body);
 
   if (status === 401) {
     return { ok: false, retryable: false, result: cityError('not_configured', 'GitHub rejected the server’s token.') };
@@ -125,7 +134,7 @@ export function classifyResponse(status: number, headers: Headers, body: RawCity
     return {
       ok: false,
       retryable: /timeout|timed out|something went wrong/i.test(message),
-      result: cityError('upstream', message || 'GitHub returned an error.'),
+      result: cityError('upstream', `GitHub returned an error (${status}).`),
     };
   }
   return { ok: true, owner };

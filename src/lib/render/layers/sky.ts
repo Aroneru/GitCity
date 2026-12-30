@@ -1,7 +1,7 @@
 import type { Rng } from '../../city/seed';
 import { createSurface, type CanvasFactory, type View } from '../canvas';
 import { bayer, dither, disc, hline, px, rect } from '../draw';
-import { hexToRgb, makeGlow } from '../glow';
+import { addLight, glowOffset, hexToRgb, makeGlow } from '../glow';
 import { SKY, SKY_STOPS } from '../palette';
 
 /**
@@ -13,15 +13,19 @@ import { SKY, SKY_STOPS } from '../palette';
 
 const GRADIENT_TILE = 64;
 const STAR_TILE = { w: 256, h: 280, top: -420 };
+/** Above that, evenly scattered stars repeat for as far up as the view reaches. */
+const HIGH_STAR_TILE = { w: 256, h: 256 };
 const CLOUD_TILE = { w: 640, h: 120, top: -300 };
 const MOON_SIZE = 44;
 const MOON_RADIUS = 11;
+const MOON_GLOW_RADIUS = 6;
 export const CLOUD_PARALLAX = 0.1;
 
 export interface SkyArt {
   gradient: HTMLCanvasElement;
   gradientTop: number;
   stars: HTMLCanvasElement;
+  highStars: HTMLCanvasElement;
   clouds: HTMLCanvasElement;
   moon: HTMLCanvasElement;
   moonGlow: HTMLCanvasElement;
@@ -31,7 +35,9 @@ export function buildSky(rng: Rng, createCanvas: CanvasFactory): SkyArt {
   return {
     gradient: buildGradient(createCanvas),
     gradientTop: SKY_STOPS[0][0],
-    stars: buildStars(rng.fork('stars'), createCanvas),
+    // Denser toward the zenith, fading out toward the horizon haze.
+    stars: buildStars(rng.fork('stars'), STAR_TILE, 70, 1.6, createCanvas),
+    highStars: buildStars(rng.fork('high-stars'), HIGH_STAR_TILE, 80, 1, createCanvas),
     clouds: buildClouds(rng.fork('clouds'), createCanvas),
     moon: buildMoon(createCanvas),
     moonGlow: buildMoonGlow(createCanvas),
@@ -39,11 +45,12 @@ export function buildSky(rng: Rng, createCanvas: CanvasFactory): SkyArt {
 }
 
 /** Where the moon sits on screen: fixed to the view, upper right. */
-export function moonPosition(view: View): { x: number; y: number } {
+function moonPosition(view: View): { x: number; y: number } {
   return { x: Math.round(view.w * 0.76) - MOON_SIZE / 2, y: Math.min(28, Math.round(view.h * 0.08)) };
 }
 
-export function drawSky(ctx: CanvasRenderingContext2D, sky: SkyArt, view: View, time = 0): void {
+/** `moonlight` is how strongly the moon lights up the sky and clouds around it, from 0 to 1. */
+export function drawSky(ctx: CanvasRenderingContext2D, sky: SkyArt, view: View, time: number, moonlight: number): void {
   rect(ctx, 0, 0, view.w, view.h, SKY.zenith);
 
   const gradientY = Math.round(sky.gradientTop - view.y);
@@ -51,6 +58,10 @@ export function drawSky(ctx: CanvasRenderingContext2D, sky: SkyArt, view: View, 
 
   const starsY = Math.round(STAR_TILE.top - view.y);
   for (let x = 0; x < view.w; x += STAR_TILE.w) ctx.drawImage(sky.stars, x, starsY);
+  for (let y = starsY - HIGH_STAR_TILE.h, row = 0; y > -HIGH_STAR_TILE.h; y -= HIGH_STAR_TILE.h, row++) {
+    // Every other row is shifted, so the repeat doesn't line up.
+    for (let x = row % 2 ? -HIGH_STAR_TILE.w / 2 : 0; x < view.w; x += HIGH_STAR_TILE.w) ctx.drawImage(sky.highStars, x, y);
+  }
 
   const moon = moonPosition(view);
   ctx.drawImage(sky.moon, moon.x, moon.y);
@@ -59,6 +70,9 @@ export function drawSky(ctx: CanvasRenderingContext2D, sky: SkyArt, view: View, 
   const offset = mod(Math.round(view.x * CLOUD_PARALLAX + drift), CLOUD_TILE.w);
   const cloudsY = Math.round(CLOUD_TILE.top - view.y);
   for (let x = -offset; x < view.w; x += CLOUD_TILE.w) ctx.drawImage(sky.clouds, x, cloudsY);
+
+  const pad = glowOffset(MOON_GLOW_RADIUS);
+  addLight(ctx, sky.moonGlow, moon.x - pad, moon.y - pad, moonlight);
 }
 
 function buildGradient(createCanvas: CanvasFactory): HTMLCanvasElement {
@@ -88,14 +102,14 @@ function buildGradient(createCanvas: CanvasFactory): HTMLCanvasElement {
   return canvas;
 }
 
-function buildStars(rng: Rng, createCanvas: CanvasFactory): HTMLCanvasElement {
-  const { canvas, ctx } = createSurface(createCanvas, STAR_TILE.w, STAR_TILE.h);
-  for (let i = 0; i < 70; i++) {
-    const x = rng.int(0, STAR_TILE.w - 1);
-    // Denser toward the zenith, fading out toward the horizon haze.
-    const y = Math.floor(rng.next() ** 1.6 * STAR_TILE.h);
+/** Stars spread evenly when `fade` is 1; the higher it is, the more they gather at the top. */
+function buildStars(rng: Rng, tile: { w: number; h: number }, count: number, fade: number, createCanvas: CanvasFactory): HTMLCanvasElement {
+  const { canvas, ctx } = createSurface(createCanvas, tile.w, tile.h);
+  for (let i = 0; i < count; i++) {
+    const x = rng.int(0, tile.w - 1);
+    const y = Math.floor(rng.next() ** fade * tile.h);
     const roll = rng.next();
-    if (roll < 0.06 && x > 1 && x < STAR_TILE.w - 2 && y > 1 && y < STAR_TILE.h - 2) {
+    if (roll < 0.06 && x > 1 && x < tile.w - 2 && y > 1 && y < tile.h - 2) {
       px(ctx, x, y, SKY.starBright);
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(ctx, x + dx, y + dy, SKY.starDim);
     } else {
@@ -159,7 +173,7 @@ function buildMoon(createCanvas: CanvasFactory): HTMLCanvasElement {
 function buildMoonGlow(createCanvas: CanvasFactory): HTMLCanvasElement {
   const { canvas, ctx } = createSurface(createCanvas, MOON_SIZE, MOON_SIZE);
   disc(ctx, MOON_SIZE / 2, MOON_SIZE / 2, MOON_RADIUS + 2, '#ffffff');
-  return makeGlow(canvas, SKY.moonGlow, 6, createCanvas);
+  return makeGlow(canvas, SKY.moonGlow, MOON_GLOW_RADIUS, createCanvas);
 }
 
 function mod(n: number, m: number): number {

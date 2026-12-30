@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GITHUB_GRAPHQL_URL, fetchCitySnapshot, rateLimitReset } from './client';
 import type { RawCityResponse, RawRepo } from './normalize';
 
@@ -153,6 +153,23 @@ describe('fetchCitySnapshot', () => {
     expect(result).toMatchObject({ ok: false, error: { code: 'upstream' } });
   });
 
+  it('tells the server log what GitHub said, and visitors only that something went wrong', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchImpl = fakeFetch(json({ message: 'Resource not accessible by personal access token' }, 403));
+    const result = await fetchCitySnapshot('octocat', { token: 'secret-token', fetchImpl, now });
+    expect(result).toMatchObject({ ok: false, error: { code: 'upstream', message: 'GitHub returned an error (403).' } });
+    const logged = log.mock.calls.flat().join(' ');
+    expect(logged).toContain('Resource not accessible by personal access token');
+    expect(logged).not.toContain('secret-token');
+  });
+
+  it('does not fill the server log with mistyped names', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const missing = json({ data: { repositoryOwner: null }, errors: [{ type: 'NOT_FOUND', message: 'Could not resolve' }] });
+    await fetchCitySnapshot('no-such-user', { token: 't', fetchImpl: fakeFetch(missing), now });
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it('treats a rejected token as a configuration problem', async () => {
     const result = await fetchCitySnapshot('octocat', { token: 'bad', fetchImpl: fakeFetch(json({ message: 'Bad credentials' }, 401)), now });
     expect(result).toMatchObject({ ok: false, error: { code: 'not_configured' } });
@@ -178,6 +195,8 @@ describe('fetchCitySnapshot', () => {
     expect(result).toMatchObject({ ok: false, error: { code: 'upstream' } });
   });
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('rateLimitReset', () => {
   it('prefers retry-after, then the reset epoch, else nothing', () => {

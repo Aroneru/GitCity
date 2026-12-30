@@ -31,6 +31,15 @@ export function createSurface(factory: CanvasFactory, width: number, height: num
   return { canvas, ctx: getContext(canvas) };
 }
 
+/** The same picture facing the other way. */
+export function mirrored(source: HTMLCanvasElement, createCanvas: CanvasFactory): HTMLCanvasElement {
+  const { canvas, ctx } = createSurface(createCanvas, source.width, source.height);
+  ctx.translate(source.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(source, 0, 0);
+  return canvas;
+}
+
 /** A pre-rendered image placed in world coordinates (top-left corner). */
 export interface Sprite {
   canvas: HTMLCanvasElement;

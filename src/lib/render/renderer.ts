@@ -1,7 +1,7 @@
 import {
-  centerOn,
   clampCamera,
   downtownX,
+  frameBuilding,
   initialCamera,
   screenToWorld,
   stepScale,
@@ -16,7 +16,7 @@ import {
 import { createSurface, getContext, type CanvasFactory, type Surface, type View } from './canvas';
 import { drawFrame, drawFrameGlows, type Actors, type FrameState } from './frame';
 import { hitTest, type Rect } from './hit-test';
-import type { Lane, VehicleActor } from './layers/effects';
+import type { VehicleActor } from './layers/effects';
 import { MIDGROUND_PARALLAX } from './layers/skyline';
 import { reflectionScratch } from './layers/weather';
 import { signRects, type Scene } from './scene';
@@ -32,7 +32,7 @@ const TRAIN_SPEED = 115;
 
 type Motion =
   | { kind: 'inertia'; vx: number; vy: number; last: number }
-  | { kind: 'fly'; fromX: number; toX: number; start: number };
+  | { kind: 'fly'; from: Camera; to: Camera; start: number };
 
 type MovingVehicle = VehicleActor & { speed: number };
 
@@ -50,7 +50,10 @@ export class CityRenderer {
   private readonly signs: Rect[];
   private viewport: Viewport = { width: 0, height: 0, dpr: 1 };
   private camera: Camera | null = null;
-  private framebuffer: Surface | null = null;
+  /** The zoom last asked for, in CSS pixels per art pixel; the camera's scale rounds it to whole device pixels. */
+  private zoomLevel = 1;
+  /** The pixel layers and the glows of a frame, before upscaling. */
+  private buffers: { pixels: Surface; light: Surface } | null = null;
   private scratch: Surface | null = null;
   private frame = 0;
   private motion: Motion | null = null;
@@ -93,7 +96,7 @@ export class CityRenderer {
     if (this.camera) {
       // Keep the bottom-center of the view in place: the street is what matters.
       const { min, max } = zoomLimits(dpr);
-      const scale = Math.min(max, Math.max(min, this.camera.scale));
+      const scale = Math.min(max, Math.max(min, Math.round(this.zoomLevel * dpr)));
       const before = viewSize(previous, this.camera.scale);
       const after = viewSize(this.viewport, scale);
       this.camera = this.clamp({
@@ -103,8 +106,7 @@ export class CityRenderer {
       });
     } else {
       const building = focus === null ? null : this.scene.layout.buildings[focus];
-      const focusX = building ? building.x + building.width / 2 : downtownX(this.scene.layout);
-      this.camera = initialCamera(this.viewport, this.bounds, focusX);
+      this.open(building ? building.x + building.width / 2 : downtownX(this.scene.layout));
     }
     this.requestRender();
   }
@@ -170,28 +172,35 @@ export class CityRenderer {
     if (next === this.camera.scale) return;
     this.motion = null;
     this.camera = this.clamp(zoomAt(this.camera, next, deviceX, deviceY));
+    this.zoomLevel = next / this.viewport.dpr;
     this.requestRender();
   }
 
   resetView(): void {
     if (!this.camera) return;
     this.motion = null;
-    this.camera = initialCamera(this.viewport, this.bounds, downtownX(this.scene.layout));
+    this.open(downtownX(this.scene.layout));
     this.requestRender();
+  }
+
+  /** The opening shot. */
+  private open(focusX: number): void {
+    this.camera = initialCamera(this.viewport, this.bounds, focusX);
+    this.zoomLevel = this.camera.scale / this.viewport.dpr;
   }
 
   /** Glide to a building (instantly when animation is off). */
   focus(index: number): void {
     const building = this.scene.layout.buildings[index];
     if (!building || !this.camera) return;
-    this.flyTo(building.x + building.width / 2);
+    this.flyTo(frameBuilding(this.camera, this.viewport, this.bounds, building));
   }
 
   /** Glide to either end of the street. */
   panToEnd(end: 'start' | 'end'): void {
     if (!this.camera) return;
     const { w } = viewSize(this.viewport, this.camera.scale);
-    this.flyTo(end === 'start' ? this.bounds.left + w / 2 : this.bounds.right - w / 2);
+    this.flyTo(this.clamp({ ...this.camera, x: end === 'start' ? this.bounds.left : this.bounds.right - w }));
   }
 
   /** Keep drifting after a drag, at a velocity in device pixels per millisecond. */
@@ -239,14 +248,13 @@ export class CityRenderer {
     if (this.motion || this.running) this.requestRender();
   };
 
-  private flyTo(worldX: number): void {
+  private flyTo(target: Camera): void {
     if (!this.camera) return;
-    const target = this.clamp(centerOn(this.camera, this.viewport, worldX));
     if (!this.animate) {
       this.motion = null;
       this.camera = target;
     } else {
-      this.motion = { kind: 'fly', fromX: this.camera.x, toX: target.x, start: performance.now() };
+      this.motion = { kind: 'fly', from: this.camera, to: target, start: performance.now() };
     }
     this.requestRender();
   }
@@ -258,7 +266,8 @@ export class CityRenderer {
     if (motion.kind === 'fly') {
       const t = Math.min(1, Math.max(0, (now - motion.start) / FLY_MS));
       const eased = 1 - (1 - t) ** 3;
-      this.camera = this.clamp({ ...camera, x: motion.fromX + (motion.toX - motion.fromX) * eased });
+      const { from, to } = motion;
+      this.camera = this.clamp({ ...camera, x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased });
       if (t >= 1) this.motion = null;
       return;
     }
@@ -307,18 +316,22 @@ export class CityRenderer {
     this.vehicles = this.vehicles.filter((v) => v.x < view.x + view.w + 80 && v.x > view.x - 80);
     if (t >= this.nextVehicleAt) {
       this.vehicles.push(this.spawnVehicle(view));
-      this.nextVehicleAt = t + 4 + Math.random() * 9;
+      this.nextVehicleAt = t + 5 + Math.random() * 11;
     }
   }
 
   private spawnVehicle(view: View): MovingVehicle {
     const roll = Math.random();
-    const kind: VehicleKind = roll < 0.4 ? 'sedan' : roll < 0.6 ? 'taxi' : roll < 0.78 ? 'kei' : 'cyclist';
-    const lane: Lane = kind === 'cyclist' ? 'edge' : Math.random() < 0.5 ? 'far' : 'near';
-    const dir = lane === 'far' ? 1 : lane === 'near' ? -1 : Math.random() < 0.5 ? 1 : -1;
-    const speed = kind === 'cyclist' ? 22 + Math.random() * 10 : 60 + Math.random() * 35;
+    const kind: VehicleKind = roll < 0.5 ? 'sedan' : roll < 0.76 ? 'taxi' : 'kei';
+    const dir = Math.random() < 0.5 ? 1 : -1;
     const width = this.scene.vehicles[kind].w;
-    return { kind, lane, dir, speed, x: dir === 1 ? view.x - width - 4 : view.x + view.w + 4 };
+    return {
+      kind,
+      dir,
+      lane: dir === 1 ? 'far' : 'near',
+      speed: 60 + Math.random() * 35,
+      x: dir === 1 ? view.x - width - 4 : view.x + view.w + 4,
+    };
   }
 
   private view(): View | null {
@@ -338,18 +351,19 @@ export class CityRenderer {
     const view = this.view();
     if (!camera || !view) return;
     const scale = camera.scale;
-    if (!this.framebuffer || this.framebuffer.canvas.width !== view.w || this.framebuffer.canvas.height !== view.h) {
-      this.framebuffer = createSurface(this.createCanvas, view.w, view.h);
+    if (!this.buffers || this.buffers.pixels.canvas.width !== view.w || this.buffers.pixels.canvas.height !== view.h) {
+      this.buffers = { pixels: createSurface(this.createCanvas, view.w, view.h), light: createSurface(this.createCanvas, view.w, view.h) };
     }
+    const { pixels, light } = this.buffers;
     if (this.rain) this.scratch = reflectionScratch(this.scratch, view, this.createCanvas);
     const frame: FrameState = { time: this.animate ? seconds : 0, animate: this.animate, rain: this.rain };
     const actors: Actors = { train: this.train, vehicles: this.vehicles };
-    drawFrame(this.framebuffer, this.scene, view, frame, actors, this.rain ? this.scratch : null);
+    drawFrame(pixels, this.scene, view, frame, actors, this.rain ? this.scratch : null);
 
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.framebuffer.canvas, 0, 0, view.w * scale, view.h * scale);
-    drawFrameGlows(ctx, this.scene, view, scale, frame, actors);
+    ctx.drawImage(pixels.canvas, 0, 0, view.w * scale, view.h * scale);
+    drawFrameGlows(ctx, light, this.scene, view, scale, frame, actors);
     this.outline(this.selected, view, scale, SELECTED_COLOR);
     if (this.hovered !== this.selected) this.outline(this.hovered, view, scale, HOVER_COLOR);
   }

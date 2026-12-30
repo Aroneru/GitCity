@@ -48,6 +48,6 @@ export function renderPanorama(
   const out = createSurface(createCanvas, view.w * scale, view.h * scale);
   out.ctx.imageSmoothingEnabled = false;
   out.ctx.drawImage(pixels.canvas, 0, 0, view.w * scale, view.h * scale);
-  drawFrameGlows(out.ctx, scene, view, scale, frame);
+  drawFrameGlows(out.ctx, createSurface(createCanvas, view.w, view.h), scene, view, scale, frame);
   return out.canvas;
 }

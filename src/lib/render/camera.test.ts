@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampCamera, fitScale, initialCamera, screenToWorld, stepScale, zoomAt, zoomLimits, type WorldBounds } from './camera';
+import { clampCamera, fitScale, frameBuilding, initialCamera, screenToWorld, stepScale, viewSize, zoomAt, zoomLimits, type WorldBounds } from './camera';
 
 // A street 2000px long whose sky-to-curb height is 348px.
 const bounds: WorldBounds = { left: 0, right: 2000, top: -300, bottom: 48 };
@@ -19,8 +19,34 @@ describe('fitScale', () => {
     expect(fitScale({ width: 3840, height: 2000, dpr: 2 }, bounds)).toBe(5);
   });
 
-  it('never goes below the minimum zoom', () => {
-    expect(fitScale({ width: 300, height: 100, dpr: 2 }, bounds)).toBe(2);
+  it('cuts off the sky rather than open with tiny pixels', () => {
+    // A laptop just too short to show everything at 2 screen pixels per art pixel.
+    expect(fitScale({ width: 1366, height: 656, dpr: 1 }, bounds)).toBe(2);
+    expect(fitScale({ width: 1920, height: 912, dpr: 1.5 }, bounds)).toBe(3);
+    expect(fitScale({ width: 300, height: 100, dpr: 2 }, bounds)).toBe(3);
+  });
+});
+
+describe('frameBuilding', () => {
+  const shop = { x: 1000, width: 40, height: 37, rooftop: 'none' } as const;
+  const tower = { x: 400, width: 56, height: 250, rooftop: 'beacon' } as const;
+  const scale = 6;
+  const { w, h } = viewSize(viewport, scale);
+
+  it('centers the building', () => {
+    expect(frameBuilding({ x: 0, y: bounds.bottom - h, scale }, viewport, bounds, shop).x + w / 2).toBeCloseTo(1020);
+  });
+
+  it('comes down from the sky to a low building', () => {
+    expect(frameBuilding({ x: 0, y: bounds.top, scale }, viewport, bounds, shop).y).toBeCloseTo(bounds.bottom - h);
+  });
+
+  it('stays up high when the building reaches there', () => {
+    expect(frameBuilding({ x: 0, y: -250, scale }, viewport, bounds, tower).y).toBe(-250);
+  });
+
+  it('stays at street level when already there', () => {
+    expect(frameBuilding({ x: 0, y: bounds.bottom - h, scale }, viewport, bounds, tower).y).toBeCloseTo(bounds.bottom - h);
   });
 });
 

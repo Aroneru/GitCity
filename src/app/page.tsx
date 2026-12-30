@@ -4,8 +4,9 @@ import { UsernameForm } from '@/components/landing/UsernameForm';
 
 export default function Home() {
   return (
-    <main className="flex min-h-dvh flex-col">
-      <div className="flex flex-1 flex-col items-center justify-center gap-10 px-4 py-16 text-center">
+    // One window tall: on short windows the street gives up its sky before it slides out of sight.
+    <main className="flex h-dvh flex-col">
+      <div className="flex shrink-0 grow flex-col items-center justify-center gap-10 px-4 py-[max(1.5rem,5dvh)] text-center">
         <div className="flex flex-col items-center gap-5">
           <p className="font-dot text-lg tracking-[0.3em] text-neon-pink [text-shadow:0_0_12px_currentColor]">夜の街</p>
           <h1 className="font-pixel text-3xl leading-tight sm:text-5xl">GitCity</h1>
@@ -21,7 +22,7 @@ export default function Home() {
           <ExampleCities />
         </section>
       </div>
-      <div className="relative h-[min(42dvh,400px)] min-h-56 shrink-0">
+      <div className="relative h-[min(42dvh,400px)] min-h-40">
         <HeroStreet />
         {/* Fade the city's sky into the page. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-linear-to-b from-night-950 to-transparent" />

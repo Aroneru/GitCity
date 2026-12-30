@@ -2,7 +2,7 @@
 
 Turn a GitHub profile into a pixel-art Japanese backstreet at night. Every public repository becomes a building: commits make it taller, its language picks the neon, recent pushes light the windows, and forks become little izakaya hung with red paper lanterns.
 
-![The demo city: lit office towers and a hotel under vertical neon signs, a konbini, a small shrine and an elevated railway, with a taxi driving along the street at night](docs/screenshot.png)
+![The demo city: lit office towers and a hotel under vertical neon signs, a konbini, a small shrine and an elevated railway, with people on the sidewalks and a taxi and a cyclist on the road at night](docs/screenshot.png)
 
 ## Features
 
@@ -15,12 +15,13 @@ Turn a GitHub profile into a pixel-art Japanese backstreet at night. Every publi
 - **Shareable.** Links like `/city/<user>?repo=<name>&rain=1` open with the building selected and the rain falling.
 - **PNG export.** Save the whole street as one image.
 - **Atmosphere.**
-  - Flickering neon, windows switching on and off, a train on the elevated railway, passing taxis and cyclists, steam from a food stall.
-  - Optional rain with rippling neon reflections on the wet street.
+  - Flickering neon, windows switching on and off, a train on the elevated railway, steam from a food stall.
+  - People out on the sidewalks, some stopping to check their phones, with cyclists and the odd taxi passing by.
+  - Optional rain: umbrellas go up, and the neon ripples on the wet street.
 - **Accessible.**
   - Respects `prefers-reduced-motion` with a still city.
   - Full keyboard controls, and a building directory for keyboard and screen-reader users.
-- **Drawn entirely in code.** No image assets: buildings, signs, vehicles and the sky are all generated on a canvas.
+- **Drawn entirely in code.** No image assets: buildings, signs, people, vehicles and the sky are all generated on a canvas.
 
 ## How to read the street
 
@@ -86,8 +87,8 @@ Open <http://localhost:3000> and enter a username, or go straight to `/city/<use
 **Rendering.**
 
 - Canvas 2D, no game engine. Each frame is drawn at a low internal resolution and scaled up by a whole number with smoothing off, so pixels stay crisp at every zoom level.
-- Static art is baked into sprites once per city. Animated touches (flicker, blinking beacons, windows, traffic, rain) are computed from the time on top. Neon glows are pre-blurred and added after the upscale, so they stay soft.
-- Layers, back to front: sky, distant skyline, midground and railway, street, buildings, signs, street furniture, effects, weather.
+- Static art is baked into sprites once per city. Animated touches (flicker, blinking beacons, windows, people, traffic, rain) are computed from the time on top. Neon glows are pre-blurred and added after the upscale, so they stay soft.
+- Layers, back to front: sky, distant skyline, midground and railway, street, buildings, signs, street furniture, people and traffic, weather.
 - Japanese lettering comes from the DotGothic16 font, sampled into exact dot matrices so it's crisp and identical in every browser.
 
 ```text
@@ -100,8 +101,9 @@ src/
     api.ts          The /api/city contract shared by server and browser
     github/         GraphQL query, pagination, normalization, errors, caching
     city/           Pure and tested: seeding, building rules, layout, stats
-    render/         Canvas renderer: palette, glyphs, sprites, layers, camera,
-                    hit testing, animation timing, live renderer, PNG export
+    render/         Canvas renderer: palette, glyphs, sprites, layers, street
+                    life, camera, hit testing, animation timing, live renderer,
+                    PNG export
     mock/           A fictional developer used by /demo and the tests
 ```
 
@@ -114,8 +116,9 @@ src/
 - stats
 - the GitHub client, against mocked responses: pagination, rate limits, errors
 - username handling
-- camera math and hit testing
-- animation timing
+- camera math, hit testing, and mouse, touch and keyboard controls
+- animation timing, and who is out on the street and when
+- whole frames, drawn on a small in-memory canvas
 
 `npm run check` runs lint, type checks, tests and the build, the same steps as the GitHub Actions workflow.
 
