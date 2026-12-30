@@ -1,4 +1,4 @@
-import { beaconOn, neonLevel } from './animation';
+import { beaconLevel, neonLevel } from './animation';
 import { drawSprites, spriteVisible, type Glow, type Surface, type View } from './canvas';
 import {
   drawBeacons,
@@ -62,7 +62,7 @@ export function drawFrame(target: Surface, scene: Scene, view: View, frame: Fram
   drawStreet(ctx, scene.street, view);
   drawSprites(ctx, scene.buildings, view);
   drawWindowFlips(ctx, scene.windows, view, clock);
-  drawBeacons(ctx, scene.beacons, view, clock);
+  drawBeacons(ctx, scene.lamps, view, clock);
   // Wires pass behind the signs so they never cut through lettering.
   if (scene.wires) drawSprites(ctx, [scene.wires], view);
   drawSigns(ctx, scene, view, clock);
@@ -134,6 +134,6 @@ export function drawFrameGlows(
 
 function glowLevel(glow: Glow, frame: FrameState): number {
   if (!glow.pulse || !frame.animate) return 1;
-  if (glow.pulse.kind === 'beacon') return beaconOn(glow.pulse.seed, frame.time) ? 1 : 0;
+  if (glow.pulse.kind === 'beacon') return beaconLevel(glow.pulse, frame.time);
   return neonLevel(glow.pulse.seed, glow.pulse.behavior, frame.time);
 }

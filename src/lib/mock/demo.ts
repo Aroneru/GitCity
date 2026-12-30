@@ -30,8 +30,8 @@ interface DemoRepo {
 
 const DEMO_REPOS: DemoRepo[] = [
   { name: 'night-shift', description: 'A calm task runner for long nights of deploys.', language: 'TypeScript', commits: 3120, stars: 2410, sizeKb: 18_400, pushed: 1, created: 2100 },
-  { name: 'lantern-ui', description: 'Soft-glow React components with keyboard-first focus states.', language: 'TypeScript', commits: 1480, stars: 862, sizeKb: 7400, pushed: 3, created: 1500 },
-  { name: 'ramen-router', description: 'Tiny HTTP router with zero allocations on the hot path.', language: 'Go', commits: 640, stars: 231, sizeKb: 2100, pushed: 6, created: 1300 },
+  { name: 'lantern-ui', description: 'Soft-glow React components with keyboard-first focus states.', language: 'TypeScript', commits: 1480, stars: 1862, sizeKb: 7400, pushed: 3, created: 1500 },
+  { name: 'ramen-router', description: 'Tiny HTTP router with zero allocations on the hot path.', language: 'Go', commits: 640, stars: 1240, sizeKb: 2100, pushed: 6, created: 1300 },
   { name: 'tokyo-transit-api', description: 'Unofficial timetable API for late trains.', language: 'Rust', commits: 980, stars: 340, sizeKb: 5600, pushed: 20, created: 900 },
   { name: 'kissa-notes', description: 'Markdown notes that sync over plain git.', language: 'Python', commits: 210, stars: 48, sizeKb: 900, pushed: 12, created: 700 },
   { name: 'pixel-shrine', description: 'A tiny shrine-builder game made for a game jam.', language: 'Lua', commits: 76, stars: 12, sizeKb: 300, pushed: 40, created: 400 },

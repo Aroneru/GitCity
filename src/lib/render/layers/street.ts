@@ -1,8 +1,10 @@
 import { STREET, STREET_DEPTH } from '../../city/geometry';
+import { createRng } from '../../city/seed';
 import type { CityLayout } from '../../city/types';
-import { createSurface, type CanvasFactory, type Sprite, type View } from '../canvas';
+import { createSurface, type CanvasFactory, type Glow, type Sprite, type View } from '../canvas';
 import { dither, hline, lightPool, px, rect, vline } from '../draw';
 import { STREET_COLORS as C } from '../palette';
+import { drawSideStreet } from '../sprites/side-street';
 
 /**
  * The street layer (parallax 1): far sidewalk, road with markings and
@@ -26,12 +28,15 @@ export interface StreetArt {
   /** Covers [-STREET_PAD, width + STREET_PAD] × [0, STREET_DEPTH]. */
   canvas: HTMLCanvasElement;
   left: number;
-  /** Side streets receding between the buildings, drawn behind them. */
+  /** What you see down each side street, drawn behind the buildings. */
   sideStreets: Sprite[];
+  /** Lights down the side streets. */
+  glows: Glow[];
 }
 
 const ROAD_TOP = STREET.sidewalk;
 const ROAD_BOTTOM = STREET.sidewalk + STREET.road;
+const CENTER_LINE = ROAD_TOP + 14;
 
 export function buildStreet(layout: CityLayout, pools: LightPool[], createCanvas: CanvasFactory): StreetArt {
   const left = -STREET_PAD;
@@ -54,7 +59,8 @@ export function buildStreet(layout: CityLayout, pools: LightPool[], createCanvas
   dither(ctx, 0, ROAD_TOP, width, STREET.road, C.roadGrain, 0.1);
   hline(ctx, 0, ROAD_TOP + 2, width, C.line);
   hline(ctx, 0, ROAD_BOTTOM - 3, width, C.line);
-  for (let x = 0; x < width; x += 16) hline(ctx, x, ROAD_TOP + 14, 8, C.lineBright);
+  const atCrossing = (x: number) => layout.crossings.some((crossing) => x + left > crossing.x - 12 && x + left < crossing.x + crossing.width + 4);
+  for (let x = 0; x < width; x += 16) if (!atCrossing(x)) hline(ctx, x, CENTER_LINE, 8, C.lineBright);
 
   // Near sidewalk, seen from just above.
   hline(ctx, 0, ROAD_BOTTOM, width, C.curbShade);
@@ -70,40 +76,39 @@ export function buildStreet(layout: CityLayout, pools: LightPool[], createCanvas
   }
 
   const sideStreets: Sprite[] = [];
-  for (const crossing of layout.crossings) {
+  const glows: Glow[] = [];
+  layout.crossings.forEach((crossing, i) => {
     const x = crossing.x - left;
-    // The side street cuts through the far sidewalk, with curb ramps.
-    rect(ctx, x + 3, 0, crossing.width - 6, STREET.sidewalk, C.road);
-    dither(ctx, x + 3, 0, crossing.width - 6, STREET.sidewalk, C.roadGrain, 0.1);
-    vline(ctx, x + 2, 0, STREET.sidewalk, C.curb);
-    vline(ctx, x + crossing.width - 3, 0, STREET.sidewalk, C.curb);
-    // Zebra crossing over the main road.
+    const mouth = { x: x + 3, w: crossing.width - 6 };
+    // The side street cuts through the far sidewalk and opens onto the road, past rounded corners.
+    rect(ctx, mouth.x, 0, mouth.w, ROAD_TOP + 3, C.road);
+    dither(ctx, mouth.x, 0, mouth.w, ROAD_TOP + 3, C.roadGrain, 0.1);
+    for (const [curb, outward] of [
+      [mouth.x - 1, -1],
+      [mouth.x + mouth.w, 1],
+    ]) {
+      vline(ctx, curb, 0, STREET.sidewalk - 2, C.curb);
+      vline(ctx, curb, STREET.sidewalk - 2, 2, C.road);
+      px(ctx, curb + outward, STREET.sidewalk - 1, C.road);
+      px(ctx, curb, STREET.sidewalk - 2, C.curbShade);
+    }
+    // A crosswalk for people walking along the far side.
+    for (let bar = mouth.x + 4; bar + 3 <= mouth.x + mouth.w - 3; bar += 6) rect(ctx, bar, 1, 3, 7, C.crosswalkWorn);
+    // Zebra crossing over the main road, with a line on each side where cars stop.
+    rect(ctx, x + 1, ROAD_TOP + 4, 2, CENTER_LINE - ROAD_TOP - 5, C.crosswalkWorn);
+    rect(ctx, x + crossing.width - 3, CENTER_LINE + 2, 2, ROAD_BOTTOM - CENTER_LINE - 6, C.crosswalkWorn);
     for (let y = ROAD_TOP + 3; y < ROAD_BOTTOM - 3; y += 4) {
       rect(ctx, x + 7, y, crossing.width - 14, 2, C.crosswalk);
       dither(ctx, x + 7, y, crossing.width - 14, 2, C.crosswalkWorn, 0.2);
     }
-    sideStreets.push(buildSideStreet(crossing.x, crossing.width, createCanvas));
-  }
+    const view = drawSideStreet(crossing, createRng(layout.seed).fork(`side-street:${i}`), createCanvas);
+    sideStreets.push(view.sprite);
+    glows.push(...view.glows);
+  });
 
-  return { canvas, left, sideStreets };
+  return { canvas, left, sideStreets, glows };
 }
 
 export function drawStreet(ctx: CanvasRenderingContext2D, street: StreetArt, view: View): void {
   ctx.drawImage(street.canvas, Math.round(street.left - view.x), Math.round(-view.y));
-}
-
-/** A side street receding toward the midground, as a narrowing wedge of road. */
-function buildSideStreet(worldX: number, width: number, createCanvas: CanvasFactory): Sprite {
-  const depth = 14;
-  const { canvas, ctx } = createSurface(createCanvas, width, depth);
-  for (let row = 0; row < depth; row++) {
-    const t = (row + 1) / depth; // 0 far … 1 near
-    const half = Math.round((width / 2 - 3) * (0.45 + 0.55 * t));
-    const x0 = Math.round(width / 2) - half;
-    rect(ctx, x0, row, half * 2, 1, C.sideStreet);
-    px(ctx, x0, row, C.joint);
-    px(ctx, x0 + half * 2 - 1, row, C.joint);
-    if (row % 4 < 2) px(ctx, Math.round(width / 2), row, C.line);
-  }
-  return { canvas, x: worldX, y: -depth };
 }

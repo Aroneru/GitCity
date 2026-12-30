@@ -78,11 +78,9 @@ describe('whereabouts', () => {
   it('keeps everyone on the street all night', () => {
     expect.hasAssertions();
     for (const person of everyone) {
-      for (let t = 0; t < 8 * 3600; t += 611) {
-        const { x } = whereabouts(life, person, t);
-        expect(x).toBeGreaterThanOrEqual(life.left);
-        expect(x).toBeLessThan(life.left + life.length);
-      }
+      const places = Array.from({ length: 48 }, (_, i) => whereabouts(life, person, i * 611).x);
+      expect(Math.min(...places)).toBeGreaterThanOrEqual(life.left);
+      expect(Math.max(...places)).toBeLessThan(life.left + life.length);
     }
   });
 
@@ -90,12 +88,12 @@ describe('whereabouts', () => {
     expect.hasAssertions();
     const dt = 0.1;
     for (const person of everyone) {
-      for (let t = 0; t < 120; t += dt) {
-        const step = (whereabouts(life, person, t + dt).x - whereabouts(life, person, t).x) * person.dir;
-        if (step < -life.length / 2) continue; // came round again at the far end of the loop
-        expect(step).toBeGreaterThanOrEqual(-1e-6);
-        expect(step).toBeLessThanOrEqual(person.speed * dt + 1e-6);
-      }
+      const steps = Array.from({ length: 1200 }, (_, i) => {
+        const step = (whereabouts(life, person, (i + 1) * dt).x - whereabouts(life, person, i * dt).x) * person.dir;
+        return step < -life.length / 2 ? step + life.length : step; // came round again at the far end of the loop
+      });
+      expect(Math.min(...steps)).toBeGreaterThanOrEqual(-1e-6);
+      expect(Math.max(...steps)).toBeLessThanOrEqual(person.speed * dt + 1e-6);
     }
   });
 

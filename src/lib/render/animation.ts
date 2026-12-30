@@ -36,10 +36,37 @@ export function neonLevel(seed: number, behavior: SignBehavior, t: number): numb
   return Math.floor(into / 0.07) % 2 === 0 ? 0.2 : 1;
 }
 
-/** The rooftop beacon: a slow red blink, each with its own phase. */
-export function beaconOn(seed: number, t: number): boolean {
-  const period = 1.4;
-  return (t + noise(seed, 0) * period) % period < 0.55;
+/**
+ * How a red rooftop lamp keeps time: a plain blink, a slow swell and fade,
+ * two quick flashes and a pause, or lamps that take turns.
+ */
+export const BEACON_RHYTHMS = ['blink', 'breathe', 'double', 'chase'] as const;
+export type BeaconRhythm = (typeof BEACON_RHYTHMS)[number];
+
+export interface BeaconTiming {
+  seed: number;
+  rhythm: BeaconRhythm;
+  /** How far behind the roof's first lamp this one runs, as a share of the cycle. */
+  turn: number;
+}
+
+/** Seconds from one round to the next. */
+const BEACON_CYCLE: Readonly<Record<BeaconRhythm, number>> = { blink: 1.4, breathe: 3.6, double: 2.4, chase: 2.4 };
+
+/** How lit a rooftop lamp is at time `t`, from 0 (dark) to 1. Every building starts at its own moment. */
+export function beaconLevel({ seed, rhythm, turn }: BeaconTiming, t: number): number {
+  const at = (t / BEACON_CYCLE[rhythm] + noise(seed, 0) + 1 - turn) % 1;
+  switch (rhythm) {
+    case 'blink':
+      return at < 0.39 ? 1 : 0;
+    case 'breathe':
+      // Overshoots a little at both ends, so it rests there for a moment.
+      return Math.min(1, Math.max(0, 0.5 - 0.65 * Math.cos(at * 2 * Math.PI)));
+    case 'double':
+      return at < 0.07 || (at > 0.16 && at < 0.23) ? 1 : 0;
+    case 'chase':
+      return at < 0.25 ? 1 : 0;
+  }
 }
 
 /** Whether a window is, for now, the opposite of its usual state (someone flicked a switch). */

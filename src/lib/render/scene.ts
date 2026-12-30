@@ -8,6 +8,7 @@ import { buildSky, type SkyArt } from './layers/sky';
 import { buildMidground, buildSkyline } from './layers/skyline';
 import type { Strip } from './layers/strip';
 import { buildStreet, type LightPool, type StreetArt } from './layers/street';
+import type { Lamp } from './sprites/beacon';
 import { drawBuilding, type WindowCell } from './sprites/building';
 import { drawFixture } from './sprites/fixtures';
 import { drawIzakaya } from './sprites/izakaya';
@@ -38,7 +39,8 @@ export interface Scene {
   wires: Sprite | null;
   glows: Glow[];
   windows: WindowCell[];
-  beacons: Array<{ x: number; y: number; seed: number }>;
+  /** Red lamps on the rooftop beacons. */
+  lamps: Lamp[];
   steam: Array<{ x: number; y: number }>;
   train: MovingSprite;
   vehicles: VehicleArt;
@@ -62,7 +64,7 @@ export function buildScene(layout: CityLayout, { atlas, createCanvas }: SceneDep
   const glows: Glow[] = [];
   const pools: LightPool[] = [];
   const windows: WindowCell[] = [];
-  const beacons: Scene['beacons'] = [];
+  const lamps: Lamp[] = [];
   const steam: Scene['steam'] = [];
 
   for (const fixture of layout.fixtures) {
@@ -84,7 +86,7 @@ export function buildScene(layout: CityLayout, { atlas, createCanvas }: SceneDep
       glows.push(...art.glows);
       pools.push(...art.pools);
       windows.push(...art.windows);
-      if (art.beacon) beacons.push(art.beacon);
+      lamps.push(...art.lamps);
     }
     const sign = drawSign(building, atlas, createCanvas);
     signs.push(sign.sprite);
@@ -98,12 +100,15 @@ export function buildScene(layout: CityLayout, { atlas, createCanvas }: SceneDep
     pools.push(...art.pools);
   }
 
+  const street = buildStreet(layout, pools, createCanvas);
+  glows.push(...street.glows);
+
   return {
     layout,
     sky: buildSky(rng.fork('sky'), createCanvas),
     skyline: buildSkyline(rng.fork('skyline'), createCanvas),
     midground: buildMidground(rng.fork('midground'), createCanvas),
-    street: buildStreet(layout, pools, createCanvas),
+    street,
     buildings,
     signs,
     signStates,
@@ -116,7 +121,7 @@ export function buildScene(layout: CityLayout, { atlas, createCanvas }: SceneDep
     ),
     glows,
     windows,
-    beacons,
+    lamps,
     steam,
     train: buildTrain(rng.fork('train'), createCanvas),
     vehicles: buildVehicles(createCanvas),

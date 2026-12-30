@@ -2,7 +2,7 @@
 
 Turn a GitHub profile into a pixel-art Japanese backstreet at night. Every public repository becomes a building: commits make it taller, its language picks the neon, recent pushes light the windows, and forks become little izakaya hung with red paper lanterns.
 
-![The demo city: lit office towers and a hotel under vertical neon signs, a konbini, a small shrine and an elevated railway, with people on the sidewalks and a taxi and a cyclist on the road at night](docs/screenshot.png)
+![The demo city: lit office towers with red beacons and a hotel under vertical neon signs, a konbini beside a side street, a small shrine and an elevated railway, with people on the sidewalks and a taxi and a cyclist on the road at night](docs/screenshot.png)
 
 ## Features
 
@@ -16,6 +16,7 @@ Turn a GitHub profile into a pixel-art Japanese backstreet at night. Every publi
 - **PNG export.** Save the whole street as one image.
 - **Atmosphere.**
   - Flickering neon, windows switching on and off, a train on the elevated railway, steam from a food stall.
+  - Side streets that lead to a tiny bar, a pair of vending machines or a small shrine.
   - People out on the sidewalks, some stopping to check their phones, with cyclists and the odd taxi passing by.
   - Optional rain: umbrellas go up, and the neon ripples on the wet street.
 - **Accessible.**
@@ -32,7 +33,7 @@ Turn a GitHub profile into a pixel-art Japanese backstreet at night. Every publi
 | Size on disk | Width. Under 0.5 MB narrow, 0.5–5 MB medium, over 5 MB wide |
 | Primary language | Neon color. TypeScript cyan, JavaScript amber, Python ice, Rust orange, Ruby pink and so on; other languages are hashed to a hue |
 | Last push | Lit windows. About 90% lit when pushed this week, fading toward 10% over a year |
-| Stars | Rooftop. 10+ an antenna, 100+ a billboard with the repo's name, 1000+ a red blinking beacon |
+| Stars | Rooftop. 10+ an antenna, 100+ a billboard with the repo's name, 1000+ a red beacon as well, in one of seven designs that each blink their own way |
 | No commits for over a year | Dark facade, boarded shop front, a broken sign that sputters |
 | Fork | A wooden izakaya with noren and red paper lanterns, grouped into a 横丁 alley |
 | Archived | Shutters down and a 閉店 ("closed") board |

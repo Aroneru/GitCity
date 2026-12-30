@@ -1,10 +1,11 @@
-import { beaconOn, neonLevel, noise, windowFlipped } from '../animation';
+import { beaconLevel, neonLevel, noise, windowFlipped } from '../animation';
 import { spriteVisible, type View } from '../canvas';
 import { hline, px, rect } from '../draw';
 import { addLight } from '../glow';
-import { WINDOW } from '../palette';
+import { BEACON, WINDOW } from '../palette';
 import type { Scene } from '../scene';
-import { BEACON, type WindowCell } from '../sprites/building';
+import type { Lamp } from '../sprites/beacon';
+import type { WindowCell } from '../sprites/building';
 import type { MovingSprite, VehicleArt, VehicleKind } from '../sprites/vehicles';
 import { MIDGROUND_PARALLAX, RAIL_DECK_Y } from './skyline';
 
@@ -72,18 +73,13 @@ export function drawWindowFlips(ctx: CanvasRenderingContext2D, windows: readonly
   }
 }
 
-/** Rooftop beacons blink red. */
-export function drawBeacons(
-  ctx: CanvasRenderingContext2D,
-  beacons: ReadonlyArray<{ x: number; y: number; seed: number }>,
-  view: View,
-  clock: Clock,
-): void {
+/** Red rooftop lamps, each dimming to its own rhythm. */
+export function drawBeacons(ctx: CanvasRenderingContext2D, lamps: readonly Lamp[], view: View, clock: Clock): void {
   if (!clock.animate) return;
-  for (const beacon of beacons) {
-    if (!beaconOn(beacon.seed, clock.time)) {
-      rect(ctx, Math.round(beacon.x - view.x), Math.round(beacon.y - view.y), BEACON.w, BEACON.h, BEACON.off);
-    }
+  for (const lamp of lamps) {
+    const level = beaconLevel(lamp, clock.time);
+    if (level > 0.7) continue;
+    rect(ctx, Math.round(lamp.x - view.x), Math.round(lamp.y - view.y), lamp.w, lamp.h, level > 0.3 ? BEACON.half : BEACON.off);
   }
 }
 

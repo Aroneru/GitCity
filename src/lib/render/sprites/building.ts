@@ -4,9 +4,10 @@ import type { PlacedBuilding } from '../../city/types';
 import { createSurface, type CanvasFactory, type Glow, type Sprite } from '../canvas';
 import { dither, hline, px, rect, vline } from '../draw';
 import { rectGlow } from '../glow';
-import { ABANDONED, MATERIALS, NEON, ROOF, SHOP, SIGN_BOARD, WINDOW, type Material } from '../palette';
+import { ABANDONED, BEACON, MATERIALS, NEON, ROOF, SHOP, SIGN_BOARD, WINDOW, type Material } from '../palette';
 import { drawTinyText, fitTinyText, TINY_GLYPH_HEIGHT, tinyTextWidth } from '../pixelfont';
 import type { LightPool } from '../layers/street';
+import { beaconKind, drawBeacon, type Lamp } from './beacon';
 
 /**
  * Sprites for shops, mid-rises and towers: facade, windows lit by recent
@@ -20,8 +21,8 @@ export interface BuildingArt {
   pools: LightPool[];
   /** Upper-floor windows, so the frame can switch some on and off over time. */
   windows: WindowCell[];
-  /** The blinking light on a beacon mast. */
-  beacon: { x: number; y: number; seed: number } | null;
+  /** The red lamps of a beacon. */
+  lamps: Lamp[];
 }
 
 /** A window in world space and whether it is lit in the baked sprite. */
@@ -56,15 +57,14 @@ export function drawBuilding(b: PlacedBuilding, createCanvas: CanvasFactory): Bu
   const glows: Glow[] = [];
   const pools: LightPool[] = [];
   const toWorld = (x: number, y: number) => ({ x: b.x - SIDE + x, y: -b.height - top + y });
-  const addGlow: GlowAdder = (x, y, w, h, color, radius, alpha, beacon) => {
-    const glow = rectGlow(toWorld(x, y), w, h, color, radius, alpha, createCanvas);
-    glows.push(beacon ? { ...glow, pulse: { kind: 'beacon', seed: b.seed } } : glow);
+  const addGlow: GlowAdder = (x, y, w, h, color, radius, alpha) => {
+    glows.push(rectGlow(toWorld(x, y), w, h, color, radius, alpha, createCanvas));
   };
   const windows: WindowCell[] = [];
   const recordWindow: WindowRecorder = (x, y, w, h, lit) => {
     if (!b.abandoned) windows.push({ ...toWorld(x, y), w, h, lit, seed: (b.seed + (windows.length + 1) * 0x9e3779b1) >>> 0 });
   };
-  let beacon: BuildingArt['beacon'] = null;
+  const lamps: Lamp[] = [];
 
   drawFacade(ctx, b, material, ox, oy, rng, recordWindow);
   const front = drawGroundFloor(ctx, b, material, ox, oy, rng);
@@ -73,11 +73,16 @@ export function drawBuilding(b: PlacedBuilding, createCanvas: CanvasFactory): Bu
     addGlow(front.x, front.y, front.w, front.h, front.tone === 'warm' ? WINDOW.warm : SHOP.lobby, 3, front.tone === 'warm' ? 0.18 : 0.1);
   }
   drawRoofClutter(ctx, b, ox, oy, rng);
-  drawRooftopTier(ctx, b, ox, oy, rng, addGlow, (x, y) => {
-    beacon = { ...toWorld(x, y), seed: b.seed };
+  drawRooftopTier(ctx, b, ox, oy, rng, addGlow, (spot) => {
+    const lamp: Lamp = { ...spot, ...toWorld(spot.x, spot.y), seed: b.seed };
+    lamps.push(lamp);
+    // Smaller lamps throw less light.
+    const radius = lamp.w * lamp.h >= 6 ? 4 : lamp.w * lamp.h >= 4 ? 3 : 2;
+    const { seed, rhythm, turn } = lamp;
+    glows.push({ ...rectGlow(lamp, lamp.w, lamp.h, BEACON.glow, radius, 0.9, createCanvas), pulse: { kind: 'beacon', seed, rhythm, turn } });
   });
 
-  return { sprite: { canvas, ...toWorld(0, 0) }, glows, pools, windows, beacon };
+  return { sprite: { canvas, ...toWorld(0, 0) }, glows, pools, windows, lamps };
 }
 
 function drawFacade(ctx: Ctx, b: PlacedBuilding, m: Material, ox: number, oy: number, rng: Rng, recordWindow: WindowRecorder): void {
@@ -328,7 +333,7 @@ function drawRoofClutter(ctx: Ctx, b: PlacedBuilding, ox: number, oy: number, rn
   }
 }
 
-type GlowAdder = (x: number, y: number, w: number, h: number, color: string, radius: number, alpha: number, beacon?: boolean) => void;
+type GlowAdder = (x: number, y: number, w: number, h: number, color: string, radius: number, alpha: number) => void;
 
 function drawRooftopTier(
   ctx: Ctx,
@@ -337,7 +342,7 @@ function drawRooftopTier(
   oy: number,
   rng: Rng,
   addGlow: GlowAdder,
-  onBeacon: (x: number, y: number) => void,
+  onLamp: (lamp: Omit<Lamp, 'seed'>) => void,
 ): void {
   if (b.rooftop === 'none') return;
   const w = b.width;
@@ -374,16 +379,6 @@ function drawRooftopTier(
   if (lit) addGlow(bx + 1, by + 1, bw - 2, bh - 2, neon.glow, 3, 0.45);
 
   if (b.rooftop === 'beacon') {
-    const mx = bx + bw - 6;
-    const mastTop = by - 20;
-    vline(ctx, mx, mastTop, 20, ROOF.metalHi);
-    for (let y = mastTop + 3; y < by; y += 4) hline(ctx, mx - 1, y, 3, ROOF.metal);
-    rect(ctx, mx - 1, mastTop - 2, 3, 2, BEACON.on);
-    px(ctx, mx, mastTop - 2, BEACON.core);
-    addGlow(mx - 1, mastTop - 2, 3, 2, BEACON.glow, 4, 0.9, true);
-    onBeacon(mx - 1, mastTop - 2);
+    drawBeacon(ctx, beaconKind(b.seed), { x: bx, y: by, w: bw }, createRng(b.seed).fork('beacon shape')).forEach(onLamp);
   }
 }
-
-/** The beacon's red lamp; `off` is what it looks like between blinks. */
-export const BEACON = { on: '#ff3030', core: '#ffb0a0', off: '#4a1c22', glow: '#ff2a2a', w: 3, h: 2 } as const;

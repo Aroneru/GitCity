@@ -123,7 +123,12 @@ export const ROOF = {
   ac: '#6d7290',
   acShade: '#4e526e',
   hutLight: '#ffe2a0',
+  towerRed: '#a8433f',
+  towerWhite: '#b9b5c9',
 } as const;
+
+/** A red rooftop lamp, from fully lit to dark. */
+export const BEACON = { on: '#ff3030', core: '#ffb0a0', half: '#a3262a', off: '#4a1c22', glow: '#ff2a2a' } as const;
 
 export const WOOD = {
   base: '#4a2c1d',
@@ -154,6 +159,25 @@ export const LANTERN = {
   glow: '#ff6a3a',
   off: '#5a2a2a',
   offLo: '#3e1e22',
+} as const;
+
+/** The quiet street at the far end of a side street. */
+export const BACK_STREET = {
+  walls: [
+    { base: '#22264a', light: '#2b3058', shade: '#1a1d3a', trim: '#353b66' },
+    { base: '#2b2746', light: '#363155', shade: '#211d37', trim: '#423b62' },
+    { base: '#1e2c44', light: '#283953', shade: '#172236', trim: '#334862' },
+  ],
+  warm: '#dda456',
+  warmLo: '#a86f38',
+  cool: '#93abce',
+  dark: '#12152c',
+  shutter: '#2e3150',
+  shutterLine: '#24273f',
+  drinks: ['#e8524a', '#4aa3e8', '#f2c94a', '#62c27a'],
+  mirrorPole: '#c4622c',
+  mirror: '#8ea6cf',
+  mirrorHi: '#e4eeff',
 } as const;
 
 export const STREET_COLORS = {

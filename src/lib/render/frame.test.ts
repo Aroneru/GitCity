@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { STREET_DEPTH } from '../city/geometry';
 import { generateCity } from '../city/layout';
 import { createDemoSnapshot } from '../mock/demo';
+import { beaconLevel } from './animation';
 import { clampCamera, viewSize, worldBounds, zoomLimits } from './camera';
 import { createSurface, type View } from './canvas';
 import { drawFrame, drawFrameGlows, type Actors, type FrameState } from './frame';
 import { reflectionScratch } from './layers/weather';
-import { PEOPLE, SKY, STREET_COLORS } from './palette';
+import { BEACON, PEOPLE, SKY, STREET_COLORS } from './palette';
 import { buildScene, type Scene } from './scene';
 import { whereabouts, type Cyclist, type Passerby, type Walker } from './street-life';
 import { blankAtlas, changedPixels, createTestCanvas, isOpaque, pixelAt } from './test-canvas';
@@ -165,6 +166,31 @@ describe('lights behind the city', () => {
     const actors: Actors = { train: { x: view.x * 0.7 + 90, dir: 1 }, vehicles: [] };
     expect(changedPixels(drawLit(view, scene, actors), drawLit(view, lightless, actors), facade(view))).toBe(0);
     expect(changedPixels(drawLit(view, scene, actors), drawLit(view, lightless, actors))).toBeGreaterThan(100);
+  });
+});
+
+describe('red beacons', () => {
+  const lamp = scene.lamps[0];
+  const around: View = { x: lamp.x - 20, y: lamp.y - 20, w: 40, h: 40 };
+  /** The lamp's color, and how much light it adds around it, at time `t`. */
+  const look = (time: number, animate = true) => {
+    const dry = { time, animate, rain: false };
+    const target = createSurface(createTestCanvas, around.w, around.h);
+    drawFrame(target, nobody, around, dry);
+    const color = pixelAt(target.canvas, lamp.x - around.x, lamp.y - around.y + lamp.h - 1);
+    const unlit = pixelAt(target.canvas, lamp.x - around.x - 2, lamp.y - around.y);
+    drawFrameGlows(target.ctx, createSurface(createTestCanvas, around.w, around.h), nobody, around, 1, dry);
+    return { color, glows: pixelAt(target.canvas, lamp.x - around.x - 2, lamp.y - around.y) !== unlit };
+  };
+  const when = (level: number) => Array.from({ length: 1000 }, (_, i) => i / 50).find((t) => beaconLevel(lamp, t) === level)!;
+
+  it('go dark and light up again, and their glow with them', () => {
+    expect(look(when(0))).toEqual({ color: BEACON.off, glows: false });
+    expect(look(when(1))).toEqual({ color: BEACON.on, glows: true });
+  });
+
+  it('stay lit when animation is off', () => {
+    expect(look(when(0), false)).toEqual({ color: BEACON.on, glows: true });
   });
 });
 

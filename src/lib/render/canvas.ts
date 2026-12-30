@@ -1,4 +1,4 @@
-import type { SignBehavior } from './animation';
+import type { BeaconTiming, SignBehavior } from './animation';
 
 /**
  * Canvas creation is injected so the renderer runs anywhere a Canvas 2D
@@ -51,7 +51,7 @@ export interface Sprite {
 export interface Glow extends Sprite {
   alpha: number;
   /** Ties the glow's brightness to an animated light. */
-  pulse?: { kind: 'neon'; seed: number; behavior: SignBehavior } | { kind: 'beacon'; seed: number };
+  pulse?: { kind: 'neon'; seed: number; behavior: SignBehavior } | ({ kind: 'beacon' } & BeaconTiming);
 }
 
 /** A rectangle of world space being drawn. */
